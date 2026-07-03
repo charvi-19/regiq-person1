@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RegIQ — Upload & Extraction</title>
+<style>
+  :root {
+    --bg: #0a0d0c;
+    --panel: #121615;
+    --panel-border: #232a28;
+    --text-primary: #f4f6f5;
+    --text-secondary: #8b9590;
+    --green: #34e07a;
+    --green-dim: #1c7d46;
+    --cyan: #34c4e0;
+    --red: #e0524f;
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: -apple-system, "Segoe UI", Inter, sans-serif;
+    padding: 48px 24px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .wrap {
+    width: 100%;
+    max-width: 760px;
+  }
+
+  .eyebrow {
+    color: var(--green);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+
+  h1 {
+    font-size: 30px;
+    font-weight: 800;
+    margin: 0 0 8px;
+    letter-spacing: -0.01em;
+  }
+
+  .sub {
+    color: var(--text-secondary);
+    font-size: 15px;
+    margin: 0 0 32px;
+    line-height: 1.5;
+  }
+
+  /* --- Drop zone --- */
+  .dropzone {
+    border: 1.5px dashed var(--panel-border);
+    border-radius: var(--radius);
+    background: var(--panel);
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+
+  .dropzone.dragover {
+    border-color: var(--green);
+    background: #0f1a14;
+  }
+
+  .dropzone svg { opacity: 0.7; margin-bottom: 14px; }
+
+  .dropzone .title {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  .dropzone .hint {
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+
+  input[type="file"] { display: none; }
+
+  /* --- File chip once selected --- */
+  .file-chip {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-top: 16px;
+  }
+
+  .file-chip.show { display: flex; }
+
+  .file-chip .name {
+    flex: 1;
+    font-size: 14px;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .file-chip .size {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .file-chip button {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 16px;
+    padding: 4px;
+  }
+  .file-chip button:hover { color: var(--red); }
+
+  /* --- Action button --- */
+  .actions { margin-top: 20px; display: flex; gap: 12px; }
+
+  .btn {
+    border: none;
+    border-radius: 999px;
+    padding: 12px 22px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter 0.15s ease, opacity 0.15s ease;
+  }
+
+  .btn-primary {
+    background: var(--green);
+    color: #06180e;
+  }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-primary:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text-secondary);
+    border: 1px solid var(--panel-border);
+  }
+  .btn-ghost:hover { color: var(--text-primary); border-color: var(--text-secondary); }
+
+  /* --- Status / progress --- */
+  .status {
+    margin-top: 18px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    display: none;
+    align-items: center;
+    gap: 8px;
+  }
+  .status.show { display: flex; }
+
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid var(--panel-border);
+    border-top-color: var(--green);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error-box {
+    margin-top: 18px;
+    background: #1a0f0e;
+    border: 1px solid #3a1f1d;
+    color: #f3a9a6;
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 13px;
+    display: none;
+  }
+  .error-box.show { display: block; }
+
+  /* --- Result panel --- */
+  .result {
+    margin-top: 28px;
+    display: none;
+  }
+  .result.show { display: block; }
+
+  .result-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 10px;
+  }
+
+  .result-header .label {
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--green);
+    font-weight: 700;
+  }
+
+  .result-header .meta {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .text-box {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: var(--radius);
+    padding: 18px;
+    max-height: 360px;
+    overflow-y: auto;
+    font-family: "SF Mono", Consolas, monospace;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: #c9d2cd;
+    white-space: pre-wrap;
+  }
+
+  .text-box::-webkit-scrollbar { width: 8px; }
+  .text-box::-webkit-scrollbar-thumb { background: var(--panel-border); border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="eyebrow">// Pipeline · Step 1</div>
+  <h1>Upload & Extraction</h1>
+  <p class="sub">Drop in any RBI circular, SEBI notice, or compliance PDF. We'll pull the raw text out so it's ready for analysis.</p>
+
+  <div class="dropzone" id="dropzone">
+    <input type="file" id="fileInput" accept="application/pdf" />
+    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#8b9590" stroke-width="1.5">
+      <path d="M12 3v12m0-12l-4 4m4-4l4 4M5 17v2a2 2 0 002 2h10a2 2 0 002-2v-2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="title">Drop a PDF here, or click to browse</div>
+    <div class="hint">RBI circulars, SEBI notices, compliance docs · max 20MB</div>
+  </div>
+
+  <div class="file-chip" id="fileChip">
+    <span class="name" id="fileName"></span>
+    <span class="size" id="fileSize"></span>
+    <button id="removeFile" aria-label="Remove file">✕</button>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-primary" id="extractBtn" disabled>Extract text →</button>
+    <button class="btn btn-ghost" id="sampleBtn">Run with sample regulation</button>
+  </div>
+
+  <div class="status" id="status">
+    <div class="spinner"></div>
+    <span id="statusText">Extracting text…</span>
+  </div>
+
+  <div class="error-box" id="errorBox"></div>
+
+  <div class="result" id="result">
+    <div class="result-header">
+      <span class="label">Extracted text</span>
+      <span class="meta" id="resultMeta"></span>
+    </div>
+    <div class="text-box" id="textBox"></div>
+  </div>
+</div>
+
+<script>
+  // -----------------------------------------------------------------------
+  // CONFIG — point this at your backend once it's running
+  // -----------------------------------------------------------------------
+  const API_BASE = "http://localhost:8000";
+
+  const dropzone   = document.getElementById("dropzone");
+  const fileInput  = document.getElementById("fileInput");
+  const fileChip   = document.getElementById("fileChip");
+  const fileName   = document.getElementById("fileName");
+  const fileSize   = document.getElementById("fileSize");
+  const removeFile = document.getElementById("removeFile");
+  const extractBtn = document.getElementById("extractBtn");
+  const sampleBtn  = document.getElementById("sampleBtn");
+  const statusEl   = document.getElementById("status");
+  const statusText = document.getElementById("statusText");
+  const errorBox   = document.getElementById("errorBox");
+  const resultEl   = document.getElementById("result");
+  const resultMeta = document.getElementById("resultMeta");
+  const textBox    = document.getElementById("textBox");
+
+  let selectedFile = null;
+
+  // --- Helpers ---
+  function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+  }
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.classList.add("show");
+  }
+
+  function clearError() {
+    errorBox.classList.remove("show");
+    errorBox.textContent = "";
+  }
+
+  function setFile(file) {
+    if (!file) return;
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+      showError("Only PDF files are supported.");
+      return;
+    }
+    clearError();
+    selectedFile = file;
+    fileName.textContent = file.name;
+    fileSize.textContent = formatBytes(file.size);
+    fileChip.classList.add("show");
+    extractBtn.disabled = false;
+    resultEl.classList.remove("show");
+  }
+
+  // --- Drag & drop wiring ---
+  dropzone.addEventListener("click", () => fileInput.click());
+
+  dropzone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    dropzone.classList.add("dragover");
+  });
+
+  dropzone.addEventListener("dragleave", () => {
+    dropzone.classList.remove("dragover");
+  });
+
+  dropzone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropzone.classList.remove("dragover");
+    const file = e.dataTransfer.files[0];
+    setFile(file);
+  });
+
+  fileInput.addEventListener("change", (e) => {
+    setFile(e.target.files[0]);
+  });
+
+  removeFile.addEventListener("click", (e) => {
+    e.stopPropagation();
+    selectedFile = null;
+    fileInput.value = "";
+    fileChip.classList.remove("show");
+    extractBtn.disabled = true;
+    resultEl.classList.remove("show");
+  });
+
+  // --- Upload + extract ---
+  async function extract(file) {
+    clearError();
+    statusText.textContent = "Uploading & extracting text…";
+    statusEl.classList.add("show");
+    extractBtn.disabled = true;
+    resultEl.classList.remove("show");
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const res = await fetch(`${API_BASE}/upload`, {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.detail || "Extraction failed.");
+      }
+
+      // Render result
+      resultMeta.textContent = `${data.pages} page${data.pages !== 1 ? "s" : ""} · ${data.text.length.toLocaleString()} characters · doc_id: ${data.doc_id.slice(0, 8)}`;
+      textBox.textContent = data.text;
+      resultEl.classList.add("show");
+
+      // This is the handoff point — Person 2 picks this up.
+      // Replace with a real call to their /analyze endpoint once it exists.
+      console.log("Extraction complete. Ready to hand off to AI Analysis:", {
+        doc_id: data.doc_id,
+        text: data.text,
+      });
+
+    } catch (err) {
+      showError(err.message || "Something went wrong while extracting text.");
+    } finally {
+      statusEl.classList.remove("show");
+      extractBtn.disabled = false;
+    }
+  }
+
+  extractBtn.addEventListener("click", () => {
+    if (selectedFile) extract(selectedFile);
+  });
+
+  // --- Sample regulation button (for demos when no real PDF on hand) ---
+  sampleBtn.addEventListener("click", async () => {
+    clearError();
+    statusText.textContent = "Loading sample regulation…";
+    statusEl.classList.add("show");
+
+    // Simulated sample — swap this for an actual bundled sample PDF + real
+    // extract() call if you want the demo to hit the real backend too.
+    await new Promise((r) => setTimeout(r, 600));
+
+    resultMeta.textContent = "1 page · 612 characters · sample data";
+    textBox.textContent =
+      "--- Page 1 ---\n" +
+      "RBI/2025/01 — Master Direction on Cyber Security Controls\n\n" +
+      "1. All banks and NBFCs must enable multi-factor authentication (MFA) " +
+      "for all digital transactions exceeding ₹10,000.\n\n" +
+      "2. Entities must conduct a cyber risk assessment on a quarterly basis " +
+      "and submit findings to the Risk department.\n\n" +
+      "3. API rate limiting must be enforced on all payment gateway endpoints " +
+      "to mitigate denial-of-service risks.\n\n" +
+      "4. Non-compliance beyond 30 days from issue date will attract " +
+      "regulatory penalties under Section 45 of the Banking Regulation Act.";
+
+    statusEl.classList.remove("show");
+    resultEl.classList.add("show");
+  });
+</script>
+
+</body>
+</html>
